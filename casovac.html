@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="sk">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Časovač</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@200;400;600;700&display=swap" rel="stylesheet">
+<style>
+  /* ── ZÁKLADNÉ NASTAVENIA ── */
+  /* Resetovanie okrajov a nastavenie fontu pre celú stránku */
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  /* Definícia farieb a dizajnových premenných */
+  :root {
+    --bg:         #131820;
+    --surface:    rgba(255,255,255,0.038);
+    --border:     rgba(255,255,255,0.07);
+    --text:       #cdd5e4;
+    --text-dim:   rgba(205,213,228,0.40);
+    --accent:     #4a7fd4;
+    --accent-dim: rgba(74,127,212,0.18);
+    --btn:        rgba(255,255,255,0.065);
+    --btn-h:      rgba(255,255,255,0.12);
+  }
+
+  html, body {
+    min-height: 100%;
+    font-family: 'Montserrat', sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    overflow-x: hidden;
+  }
+
+  /* ── ANIMOVANÉ POZADIE (BLOBS) ── */
+  /* Vytvára vizuálny efekt plávajúcich farebných škvŕn na pozadí */
+  .bg-canvas {
+    position: fixed; inset: 0; z-index: 0;
+    pointer-events: none; overflow: hidden;
+  }
+  .blob {
+    position: absolute; border-radius: 50%;
+    filter: blur(110px); opacity: 0.32;
+    animation: drift 16s ease-in-out infinite alternate;
+  }
+  /* Jednotlivé gule na pozadí s rôznymi farbami a časovaním */
+  .blob-1 { width:600px;height:600px;background:#1a2e55;top:-150px;left:-120px;animation-duration:17s; }
+  .blob-2 { width:440px;height:440px;background:#0f2040;top:50%;right:-120px;animation-duration:13s;animation-delay:-6s; }
+  .blob-3 { width:340px;height:340px;background:#1e3860;bottom:-100px;left:35%;animation-duration:20s;animation-delay:-9s; }
+  .blob-4 { width:380px;height:380px;background:#2a2a3a;top:25%;left:45%;animation-duration:22s;animation-delay:-4s; }
+  .blob-5 { width:280px;height:280px;background:#111827;top:70%;left:10%;animation-duration:19s;animation-delay:-11s; }
+
+  @keyframes drift {
+    0%   { transform: translate(0,0) scale(1); }
+    33%  { transform: translate(50px,-40px) scale(1.08); }
+    66%  { transform: translate(-30px,60px) scale(0.92); }
+    100% { transform: translate(70px,25px) scale(1.06); }
+  }
+
+  /* ── HLAVNÝ LAYOUT ── */
+  .page {
+    position: relative; z-index: 1;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center; justify-content: center;
+    padding: 52px 20px 80px;
+    gap: 40px;
+  }
+
+  /* ── NAVIGÁCIA ── */
+  nav {
+    display: flex; gap: 10px; align-items: center;
+    position: absolute; top: 52px;
+  }
+  .nav-link {
+    font-family: 'Montserrat', sans-serif;
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.16em; text-transform: uppercase;
+    text-decoration: none;
+    padding: 8px 22px;
+    border-radius: 24px;
+    border: 1px solid var(--border);
+    background: var(--btn);
+    color: var(--text-dim);
+    transition: background 0.25s, color 0.25s, border-color 0.25s, transform 0.15s;
+  }
+  .nav-link:hover { background: var(--btn-h); color: var(--text); transform: translateY(-1px); }
+  .nav-link.active { background: var(--accent-dim); border-color: rgba(74,127,212,0.38); color: #7aaaf0; }
+
+  /* ── NADPISY ── */
+  .page-heading { text-align: center; margin-top: 60px; }
+  .page-heading h1 { font-size: clamp(26px, 5vw, 40px); font-weight: 200; letter-spacing: 0.22em; text-transform: uppercase; color: var(--text); }
+  .page-heading .sub { font-size: 11px; font-weight: 600; letter-spacing: 0.24em; text-transform: uppercase; color: var(--text-dim); margin-top: 8px; }
+
+  /* ── HLAVNÁ KARTA ČASOVAČA (GLASSMORPHISM) ── */
+  /* Štýl pre polopriehľadný efekt skla */
+  .timer-card {
+    backdrop-filter: blur(36px) saturate(1.6);
+    -webkit-backdrop-filter: blur(36px) saturate(1.6);
+    background: rgba(255,255,255,0.042);
+    border: 1px solid rgba(255,255,255,0.08);
+    border-radius: 48px;
+    width: min(540px, 92vw);
+    padding: 56px 48px 52px;
+    box-shadow: 0 0 0 1px rgba(255,255,255,0.035) inset, 0 40px 80px rgba(0,0,0,0.46), 0 4px 12px rgba(0,0,0,0.28);
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    animation: cardIn 0.7s cubic-bezier(0.22,1,0.36,1) both;
+  }
+  @keyframes cardIn { from { opacity: 0; transform: translateY(28px) scale(0.97); } to { opacity: 1; transform: none; } }
+
+  /* ── NASTAVENIE ČASU (VSTUPY) ── */
+  #setup-area { width: 100%; }
+  .setup-label { font-size: 10px; font-weight: 700; letter-spacing: 0.26em; text-transform: uppercase; color: var(--text-dim); text-align: center; margin-bottom: 28px; }
+  .input-group { display: flex; justify-content: center; gap: 20px; margin-bottom: 36px; align-items: flex-end; }
+  .field { display: flex; flex-direction: column; align-items: center; gap: 8px; }
+  .field input {
+    width: 76px; background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.09);
+    border-radius: 16px; color: var(--text); font-family: 'Montserrat', sans-serif;
+    font-size: 22px; font-weight: 200; text-align: center; padding: 12px 6px; outline: none;
+  }
+  .field span { font-size: 9px; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--text-dim); }
+  .sep { font-size: 26px; font-weight: 200; color: var(--text-dim); padding-bottom: 18px; user-select: none; }
+
+  /* ── TLAČIDLÁ ── */
+  .confirm-btn {
+    display: block; margin: 0 auto; font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.18em; text-transform: uppercase; background: var(--accent-dim);
+    border: 1px solid rgba(74,127,212,0.35); border-radius: 26px; color: #7aaaf0;
+    padding: 12px 40px; cursor: pointer; transition: background 0.2s, transform 0.12s;
+  }
+  .confirm-btn:hover { background: rgba(74,127,212,0.26); box-shadow: 0 4px 20px rgba(74,127,212,0.2); }
+
+  /* ── DISPLEJ BEŽIACEHO ČASOVAČA ── */
+  #timer-area { width: 100%; text-align: center; }
+  .display { font-size: clamp(52px, 12vw, 80px); font-weight: 200; letter-spacing: 0.06em; color: var(--text); padding: 0 0 40px; user-select: none; }
+  .display.blink { animation: pulse 0.6s ease-in-out 4; }
+  @keyframes pulse { 0%,100% { color: var(--text); } 50% { color: #e07575; } }
+
+  .controls { display: flex; justify-content: center; gap: 12px; flex-wrap: wrap; }
+  .ctrl-btn {
+    font-family: 'Montserrat', sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.16em;
+    text-transform: uppercase; border-radius: 26px; cursor: pointer; padding: 12px 30px;
+    border: 1px solid var(--border); background: var(--btn); color: var(--text);
+  }
+  .ctrl-btn.start-btn { background: var(--accent-dim); border-color: rgba(74,127,212,0.35); color: #7aaaf0; }
+
+  #alarm-msg { text-align: center; font-size: 15px; font-weight: 600; letter-spacing: 0.14em; color: #e07575; margin-top: 24px; animation: fadein 0.4s ease; }
+  @keyframes fadein { from { opacity:0; transform:translateY(6px); } to { opacity:1; } }
+
+  .back-link { font-size: 11px; font-weight: 600; letter-spacing: 0.14em; text-transform: uppercase; color: var(--text-dim); cursor: pointer; background: none; border: none; margin-top: 28px; display: block; text-align: center; }
+  .back-link:hover { color: var(--text); }
+
+  .hidden { display: none !important; }
+  .footer { position: absolute; bottom: 28px; font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: rgba(205,213,228,0.14); }
+</style>
+</head>
+<body>
+
+<!-- BLOK POZADIA -->
+<div class="bg-canvas">
+  <div class="blob blob-1"></div>
+  <div class="blob blob-2"></div>
+  <div class="blob blob-3"></div>
+  <div class="blob blob-4"></div>
+  <div class="blob blob-5"></div>
+</div>
+
+<div class="page">
+  <!-- NAVIGAČNÁ LIŠTA -->
+  <nav>
+    <a href="casovac.html" class="nav-link active">Časovač</a>
+  </nav>
+
+  <!-- HLAVIČKA STRÁNKY -->
+  <div class="page-heading">
+    <h1>Časovač</h1>
+    <p class="sub">Odpočítavanie &amp; spúšťač</p>
+  </div>
+
+  <div class="timer-card">
+    <!-- SEKCIA NASTAVENIA: Používateľ tu zadáva hodiny, minúty a sekundy -->
+    <div id="setup-area">
+      <p class="setup-label">Nastaviť čas</p>
+      <div class="input-group">
+        <div class="field">
+          <input type="number" id="h-input" min="0" max="99" placeholder="00">
+          <span>hod</span>
+        </div>
+        <span class="sep">:</span>
+        <div class="field">
+          <input type="number" id="m-input" min="0" max="59" placeholder="00">
+          <span>min</span>
+        </div>
+        <span class="sep">:</span>
+        <div class="field">
+          <input type="number" id="s-input" min="0" max="59" placeholder="00">
+          <span>sek</span>
+        </div>
+      </div>
+      <button id="set-btn" class="confirm-btn">Potvrdiť</button>
+    </div>
+
+    <!-- SEKCIA BEŽIACEHO ČASOVAČA: Zobrazí sa až po potvrdení času -->
+    <div id="timer-area" class="hidden">
+      <div class="display" id="display">00 : 00 : 00</div>
+      <div class="controls">
+        <button id="start-btn"  class="ctrl-btn start-btn">Start</button>
+        <button id="pause-btn"  class="ctrl-btn">Pause</button>
+        <button id="reset-btn"  class="ctrl-btn">Reset</button>
+      </div>
+      <div id="alarm-msg" class="hidden">⌛ Čas vypršal</div>
+      <button class="back-link" id="back-btn">← Zmeniť čas</button>
+    </div>
+  </div>
+
+  <div class="footer">časovač</div>
+</div>
+
+<script>
+  /* ── JAVASCRIPT LOGIKA ── */
+
+  // Inicializácia premenných a prvkov z DOM
+  const setupArea = document.getElementById('setup-area');
+  const timerArea = document.getElementById('timer-area');
+  const display   = document.getElementById('display');
+  const alarmMsg  = document.getElementById('alarm-msg');
+  const hInput    = document.getElementById('h-input');
+  const mInput    = document.getElementById('m-input');
+  const sInput    = document.getElementById('s-input');
+  const setBtn    = document.getElementById('set-btn');
+  const startBtn  = document.getElementById('start-btn');
+  const pauseBtn  = document.getElementById('pause-btn');
+  const resetBtn  = document.getElementById('reset-btn');
+  const backBtn   = document.getElementById('back-btn');
+
+  let running = false;
+  let intervalId = null;
+  let remaining = 0; // Celkový počet sekúnd na odpočítavanie
+
+  // Funkcie na formátovanie času na tvar 00:00:00
+  const pad = n => String(n).padStart(2, '0');
+  const fmt = s => `${pad(Math.floor(s/3600))} : ${pad(Math.floor((s%3600)/60))} : ${pad(s%60)}`;
+
+  // TLAČIDLO POTVRDIŤ: Prepočíta vstupy na sekundy a prepne zobrazenie
+  setBtn.addEventListener('click', () => {
+    const h = parseInt(hInput.value) || 0;
+    const m = parseInt(mInput.value) || 0;
+    const s = parseInt(sInput.value) || 0;
+    remaining = h * 3600 + m * 60 + s;
+    if (remaining <= 0) { hInput.focus(); return; }
+    display.textContent = fmt(remaining);
+    setupArea.classList.add('hidden');
+    timerArea.classList.remove('hidden');
+    alarmMsg.classList.add('hidden');
+  });
+
+  // TLAČIDLO START: Spustí odpočítavanie každú 1 sekundu
+  startBtn.addEventListener('click', () => {
+    if (running || remaining <= 0) return;
+    intervalId = setInterval(() => {
+      remaining--;
+      display.textContent = fmt(remaining);
+      if (remaining <= 0) {
+        stop();
+        alarmMsg.classList.remove('hidden');
+        display.classList.add('blink');
+        setTimeout(() => display.classList.remove('blink'), 2600);
+      }
+    }, 1000);
+    running = true;
+  });
+
+  // TLAČIDLO PAUSE: Zastaví bežiaci interval
+  pauseBtn.addEventListener('click', stop);
+
+  // TLAČIDLO RESET: Vynuluje všetko a vráti používateľa na zadávanie času
+  resetBtn.addEventListener('click', () => {
+    stop();
+    alarmMsg.classList.add('hidden');
+    timerArea.classList.add('hidden');
+    setupArea.classList.remove('hidden');
+    hInput.value = ''; mInput.value = ''; sInput.value = '';
+  });
+
+  // TLAČIDLO ZMENIŤ ČAS: Vráti sa o krok späť na nastavenie
+  backBtn.addEventListener('click', () => {
+    stop();
+    alarmMsg.classList.add('hidden');
+    timerArea.classList.add('hidden');
+    setupArea.classList.remove('hidden');
+  });
+
+  // POMOCNÁ FUNKCIA: Zastavenie časovača
+  function stop() {
+    clearInterval(intervalId);
+    running = false;
+  }
+</script>
+</body>
+</html>
